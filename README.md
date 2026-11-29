@@ -56,3 +56,16 @@ Open http://localhost:8080. The named volume preserves the simulated database.
 - [Software Components](docs/COMPONENTS.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [Development Methodology](docs/METHODOLOGY.md)
+- [Data Model and ETL Pipeline](docs/DATA_MODEL.md)
+- [Testing and Quality Assurance](docs/TESTING.md)
+
+## Development checks
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -v --cov=src --cov=app --cov-report=term-missing
+python -m ruff check app.py src tests
+python -m bandit -r app.py src
+```
+
+See the testing guide for the core/data coverage target and requirement mapping.

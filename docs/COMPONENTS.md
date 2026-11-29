@@ -1,24 +1,42 @@
 # Software Components
 
-HiveCheck estimates the strength of rented honey bee colonies (frames of bees) from hive sensor readings and shows the results on a shared dashboard for Rideau Valley Orchards and its three beekeepers.
+HiveCheck demonstrates pollination contract verification for Rideau Valley
+Orchards and its three beekeepers using simulated hive observations.
 
 ## 1. Component Inventory
-| Component / Module | Directory / File Path | Primary Responsibility | Key Dependencies |
-| :--- | :--- | :--- | :--- |
-| Application Entry Point | /app.py | Creates the Flask app, wires the repository into the app config, seeds demo data and starts the web server | Flask, src.data, src.ui |
-| Presentation / UI | /src/ui (routes.py, templates/dashboard.html) | Serves the hive dashboard (`/`), the JSON API (`/api/hives`) and the health check (`/health`) | Flask (Blueprint, Jinja2 templates), src.core |
-| Core Logic / Service | /src/core/strength.py | Converts weight, temperature and sound readings into an estimated number of frames of bees, checks the 8-frame contract standard and assigns OK / WATCH / ALERT status | Python standard library only |
-| Data Access / Storage | /src/data/repository.py | Stores sensor readings, returns the latest reading per hive, and seeds one simulated day of 15-minute readings | SQLite (`sqlite3`) |
-| Tests | /tests/test_strength.py | Unit tests for the strength estimate and status bands | `unittest` |
-| Container Build | /Dockerfile, /.dockerignore | Packages the application into a Docker image | python:3.12-slim base image |
 
-## 2. External Interfaces & APIs
-- Input Interfaces:
-  - Sensor readings (hive ID, beekeeper, timestamp, weight in kg, temperature in °C, sound in dB) written through `ReadingRepository.add()`. In the prototype these are simulated by `seed_demo_data()`.
-  - Environment variables: `PORT` (default 5000) and `HIVECHECK_DB` (SQLite path, default in-memory).
-  - HTTP GET requests to `/`, `/api/hives` and `/health`.
-- Output Interfaces:
-  - `/` returns an HTML dashboard listing each hive, its beekeeper, last reading time, estimated frames and status.
-  - `/api/hives` returns a JSON array of hive summaries (`hive_id`, `beekeeper`, `taken_at`, `frames`, `meets_contract`, `status`).
-  - `/health` returns `{"status": "ok"}` for container and uptime checks.
-  - SQLite writes to the `readings` table.
+| Component | File | Responsibility | Technology |
+| --- | --- | --- | --- |
+| Application | `app.py` | Configure Flask, initialize the repository and start the server | Flask |
+| Presentation | `src/ui/routes.py`, `src/ui/templates/`, `src/ui/static/` | Login, dashboard, detail views, scoped API and downloads | Flask, Jinja2, HTML, CSS, SVG |
+| Authentication | `src/core/auth.py` | Salted password hashing and constant-time comparison | hashlib, hmac, secrets |
+| Strength | `src/core/strength.py` | Estimate frames and compare them with the eight-frame standard | Python |
+| Reports | `src/core/reports.py` | Generate CSV and paginated PDF reports from scoped summaries | csv, ReportLab |
+| ETL | `src/data/pipeline.py` | Simulate, validate and transform sensor observations | Python |
+| Repository | `src/data/repository.py` | Seed users and hives, persist readings, enforce ownership in queries | SQLite |
+| Tests | `tests/` | Unit, data integrity, report and HTTP integration tests | unittest, pytest, pypdf |
+| Quality tools | `requirements-dev.txt` | Test coverage, linting and security analysis | pytest-cov, Ruff, Bandit |
+| Container | `Dockerfile`, `.dockerignore` | Package the application for repeatable execution | Python 3.12 slim, Docker |
+
+## 2. Interfaces
+
+| Method and route | Access | Output or action |
+| --- | --- | --- |
+| GET `/health` | Public | JSON health response |
+| GET `/assets/style.css` | Public | Dashboard stylesheet |
+| GET, POST `/login` | Public | Login form; authenticate with valid CSRF token |
+| POST `/logout` | Authenticated | Clear session with valid CSRF token |
+| GET `/` | Authenticated | Scoped dashboard, optional `q` and `status` filters |
+| GET `/hives/<hive_id>` | Authenticated, authorized hive | Historical detail; 404 for missing or inaccessible hive |
+| GET `/api/hives` | Authenticated | JSON array of authorized hive summaries; 401 without a session |
+| GET `/reports/csv`, `/reports/pdf` | Authenticated | Download report of authorized hive summaries |
+| POST `/simulate` | Grower only | Advance simulation by 15 minutes; valid CSRF token required |
+
+The ETL input is a five-field observation: hive ID, timestamp, weight in kg,
+temperature in Celsius and sound in dB. `validate_reading()` normalizes the
+values and adds the estimated frames; `ReadingRepository.ingest()` inserts the
+resulting rows. There is no external sensor ingestion endpoint in the prototype.
+
+Configuration: `HIVECHECK_DB` (default `hivecheck.db`), `HIVECHECK_SECRET`
+(optional session signing key), `HOST` (default `127.0.0.1`) and `PORT` (default
+`5000`).

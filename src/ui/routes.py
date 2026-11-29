@@ -3,8 +3,19 @@ import hmac
 import secrets
 from io import BytesIO
 
-from flask import (Blueprint, abort, current_app, g, jsonify, redirect,
-                   render_template, request, send_file, session, url_for)
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    session,
+    url_for,
+)
 
 from src.core.auth import verify_password
 from src.core.reports import csv_report, pdf_report

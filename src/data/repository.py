@@ -6,7 +6,12 @@ from threading import RLock
 
 from src.core.auth import hash_password
 from src.core.strength import CONTRACT_MIN_FRAMES
-from src.data.pipeline import INTERVAL, historical_readings, simulate_reading, validate_reading
+from src.data.pipeline import (
+    INTERVAL,
+    historical_readings,
+    simulate_reading,
+    validate_reading,
+)
 
 # Account ownership is stored separately from the time-series readings.
 SCHEMA = """
@@ -39,7 +44,7 @@ DEMO_USERS = (
     (4, "beekeeper_c", "Beekeeper C", "beekeeper"),
 )
 # These accounts are for local demonstrations only, not production access.
-DEMO_PASSWORD = "HiveCheck2027!"
+DEMO_PASSWORD = "HiveCheck2027!"  # nosec B105
 
 
 class ReadingRepository:
@@ -132,6 +137,7 @@ class ReadingRepository:
             hive_ids = [row[0] for row in self.conn.execute("SELECT id FROM hives ORDER BY id")]
             last = self.conn.execute("SELECT MAX(taken_at) FROM readings").fetchone()[0]
             next_time = datetime.fromisoformat(last) + INTERVAL
-            rng = random.Random(next_time.isoformat())
+            # Seed the simulator with the new timestamp for reproducible readings.
+            rng = random.Random(next_time.isoformat())  # nosec B311
             self._store(simulate_reading(hive_id, next_time, rng) for hive_id in hive_ids)
             return next_time.isoformat(timespec="seconds")
