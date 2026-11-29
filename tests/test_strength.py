@@ -13,7 +13,8 @@ class StrengthTests(unittest.TestCase):
 
     def test_status_bands(self):
         self.assertEqual(status(9.0), "OK")
-        self.assertEqual(status(7.5), "WATCH")
+        self.assertEqual(status(7.5), "ALERT")
+        self.assertEqual(status(8.0), "OK")
         self.assertEqual(status(5.0), "ALERT")
 
 

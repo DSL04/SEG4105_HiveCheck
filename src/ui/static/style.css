@@ -1,0 +1,45 @@
+/* Shared layout and HiveCheck colours. */
+:root {
+  --bg: #f7f7f8;
+  --border: #e6e6ea;
+  --text: #18181b;
+  --muted: #71717a;
+  --yellow: #f5b800;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: var(--text); background: var(--bg); }
+a { color: #825d00; }
+.topbar { background: #fff; border-bottom: 1px solid var(--border); }
+.inner, .container { max-width: 1080px; margin: auto; padding: 0 1.25rem; }
+.inner { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.logo { font-size: 1.35rem; font-weight: 800; text-decoration: none; color: var(--text); }
+.logo span { color: #a67600; }
+.container { padding-top: 2rem; padding-bottom: 3rem; }
+h1 { margin: 0 0 .4rem; font-size: 1.6rem; }
+h2 { font-size: 1.15rem; }
+.summary, .muted { color: var(--muted); }
+/* Summary cards, filters and responsive tables. */
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .8rem; margin: 1.3rem 0; }
+.metric, .card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+.metric strong { display: block; font-size: 1.8rem; margin-top: .25rem; }
+.card { overflow-x: auto; margin-bottom: 1rem; }
+.toolbar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
+.account { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+button, .button, input, select { font: inherit; padding: .55rem .75rem; border: 1px solid #cfcfd5; border-radius: 6px; background: white; color: var(--text); }
+button, .button { cursor: pointer; text-decoration: none; display: inline-block; }
+.primary { background: var(--yellow); border-color: var(--yellow); font-weight: 600; }
+button:hover, .button:hover { filter: brightness(.96); }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { padding: .75rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-size: .8rem; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.status { font-weight: 600; font-size: .83rem; }
+.OK { color: #167344; }
+.ALERT, .error { color: #b42318; }
+/* Login form and historical chart. */
+.login { max-width: 420px; margin: 1rem auto; }
+.login label { display: block; margin: 1rem 0 .35rem; font-weight: 600; }
+.login input, .login button { width: 100%; }
+.login button { margin-top: 1rem; }
+.chart { display: block; width: 100%; min-width: 300px; height: auto; }

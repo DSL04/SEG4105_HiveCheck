@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}HiveCheck{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('ui.static', filename='style.css') }}">
+</head>
+<body>
+  {# Shared navigation and authenticated account details. #}
+  <header class="topbar">
+    <div class="inner">
+      <a class="logo" href="{{ url_for('ui.dashboard') }}"><span>Hive</span>Check</a>
+      {% if g.user %}
+      <div class="account">
+        <span>{{ g.user.name }}</span>
+        <form method="post" action="{{ url_for('ui.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <button type="submit">Sign out</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main class="container">{% block content %}{% endblock %}</main>
+</body>
+</html>
