@@ -1,99 +1,51 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HiveCheck Dashboard</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #f7f7f8;
-      --border: #e6e6ea;
-      --text: #18181b;
-      --muted: #71717a;
-      --yellow: #f5b800;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Inter", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-      color: var(--text);
-      background: var(--bg);
-      -webkit-font-smoothing: antialiased;
-    }
-    .topbar { background: #fff; border-bottom: 1px solid var(--border); }
-    .topbar .inner, .container { max-width: 880px; margin: 0 auto; padding: 0 1.25rem; }
-    .topbar .inner { height: 60px; display: flex; align-items: center; }
-    .logo { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.03em; }
-    .logo .hive { color: var(--yellow); }
-    .logo .check { color: var(--text); }
-    .container { padding-top: 2.5rem; padding-bottom: 3rem; }
-    h1 { margin: 0 0 0.3rem; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
-    .summary { margin: 0 0 1.5rem; color: var(--muted); font-size: 0.95rem; }
-    .card {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow-x: auto;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { padding: 0.8rem 1.25rem; text-align: left; white-space: nowrap; }
-    th {
-      font-size: 0.8rem;
-      font-weight: 500;
-      color: var(--muted);
-      border-bottom: 1px solid var(--border);
-    }
-    td { border-bottom: 1px solid var(--border); }
-    tbody tr:last-child td { border-bottom: none; }
-    td.hive { font-weight: 600; }
-    td.time { color: var(--muted); font-variant-numeric: tabular-nums; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    .status { display: inline-flex; align-items: center; gap: 0.45rem; }
-    .status svg { width: 16px; height: 16px; flex-shrink: 0; }
-    .status.OK svg { color: #16a34a; }
-    .status.WATCH svg { color: #d97706; }
-    .status.ALERT svg { color: #dc2626; }
-  </style>
-</head>
-<body>
-  {# Lucide icons (circle-check, triangle-alert, circle-x), inlined #}
-  {% macro icon(status) -%}
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    {%- if status == "OK" -%}<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>
-    {%- elif status == "WATCH" -%}<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
-    {%- else -%}<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>
-    {%- endif -%}
-  </svg>
-  {%- endmacro %}
-  <div class="topbar">
-    <div class="inner">
-      <span class="logo"><span class="hive">Hive</span><span class="check">Check</span></span>
-    </div>
-  </div>
-  <main class="container">
-    <h1>Rideau Valley Orchards</h1>
-    <p class="summary">{{ passing }} of {{ hives|length }} hives meet the 8-frame contract standard.</p>
-    <div class="card">
-      <table>
-        <thead>
-          <tr><th>Hive</th><th>Beekeeper</th><th>Last reading</th><th class="num">Est. frames</th><th>Status</th></tr>
-        </thead>
-        <tbody>
-          {% for h in hives %}
-          <tr>
-            <td class="hive">{{ h.hive_id }}</td>
-            <td>{{ h.beekeeper }}</td>
-            <td class="time">{{ h.taken_at }}</td>
-            <td class="num">{{ h.frames }}</td>
-            <td><span class="status {{ h.status }}">{{ icon(h.status) }}{{ h.status }}</span></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </main>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Dashboard | HiveCheck{% endblock %}
+{% block content %}
+<h1>Rideau Valley Orchards</h1>
+<p class="summary">Simulated pollination season · Readings every 15 minutes · Contract minimum: 8 frames</p>
+{# Account-scoped compliance totals stay constant when filters are applied. #}
+<section class="metrics" aria-label="Hive summary">
+  <div class="metric">Total hives<strong>{{ total }}</strong></div>
+  <div class="metric">Meeting contract<strong class="OK">{{ passing }}</strong></div>
+  <div class="metric">Below 8 frames<strong class="ALERT">{{ total - passing }}</strong></div>
+</section>
+<div class="toolbar">
+  <a class="button" href="{{ url_for('ui.download_report', file_type='csv') }}">Export CSV</a>
+  <a class="button" href="{{ url_for('ui.download_report', file_type='pdf') }}">Export PDF</a>
+  {# The grower can simulate a new sensor transmission. #}
+  {% if g.user.role == 'grower' %}
+  <form method="post" action="{{ url_for('ui.simulate') }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <button class="primary" type="submit">Simulate next 15 minutes</button>
+  </form>
+  {% endif %}
+</div>
+{# Search by hive or beekeeper, or isolate active alerts. #}
+<form class="toolbar" method="get">
+  <input name="q" value="{{ query }}" placeholder="Search hives or beekeepers" aria-label="Search hives">
+  <select name="status" aria-label="Contract status">
+    <option value="all" {% if selected == 'all' %}selected{% endif %}>All statuses</option>
+    <option value="OK" {% if selected == 'OK' %}selected{% endif %}>Meeting contract</option>
+    <option value="ALERT" {% if selected == 'ALERT' %}selected{% endif %}>Alerts</option>
+  </select>
+  <button type="submit">Filter</button>
+  <a href="{{ url_for('ui.dashboard') }}">Clear</a>
+</form>
+<p class="muted">Showing {{ hives|length }} of {{ total }} hives.</p>
+<div class="card">
+  <table>
+    <thead><tr><th>Hive</th><th>Beekeeper</th><th>Last reading</th><th class="num">Est. frames</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for h in hives %}
+      <tr>
+        <td><a href="{{ url_for('ui.hive_detail', hive_id=h.hive_id) }}">{{ h.hive_id }}</a></td>
+        <td>{{ h.beekeeper }}</td>
+        <td>{{ h.taken_at.replace('T', ' ') }}</td>
+        <td class="num">{{ '%.1f'|format(h.frames) }}</td>
+        <td><span class="status {{ h.status }}">{{ h.status }}</span></td>
+      </tr>
+      {% else %}<tr><td colspan="5">No matching hives.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

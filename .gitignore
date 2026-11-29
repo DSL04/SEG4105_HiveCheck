@@ -6,3 +6,5 @@ venv/
 build/
 *.log
 *.db
+
+.venv/
