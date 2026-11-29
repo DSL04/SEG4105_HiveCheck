@@ -11,7 +11,7 @@ START = datetime(2027, 5, 1)  # Start of the simulated pollination period.
 
 def simulate_reading(hive_id, taken_at, rng):
     # Give each hive a stable baseline with a small variation per reading.
-    baseline = random.Random(int(hive_id[1:]) + 4105).uniform(23, 32)
+    baseline = random.Random(int(hive_id[1:]) + 4105).uniform(23, 32)  # nosec B311
     return (
         hive_id,
         taken_at.isoformat(timespec="seconds"),
@@ -41,7 +41,8 @@ def validate_reading(reading):
 
 
 def historical_readings(hive_ids, days=7, seed=4105):
-    rng = random.Random(seed)  # Make the initial dataset reproducible.
+    # Reproducible simulation data does not require a cryptographic generator.
+    rng = random.Random(seed)  # nosec B311
     for step in range(days * 96):  # There are 96 intervals per day.
         taken_at = START + step * INTERVAL
         for hive_id in hive_ids:

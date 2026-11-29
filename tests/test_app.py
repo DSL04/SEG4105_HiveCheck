@@ -2,6 +2,9 @@
 import csv
 import io
 import unittest
+from datetime import datetime, timedelta
+
+from pypdf import PdfReader
 
 from app import create_app
 from src.data.repository import DEMO_PASSWORD
@@ -32,7 +35,10 @@ class AppSmokeTests(unittest.TestCase):
 
     def test_public_and_protected_routes(self):
         self.assertEqual(self.client.get("/health").status_code, 200)
-        self.assertEqual(self.client.get("/assets/style.css").status_code, 200)
+        # Close the streamed file response to release the CSS file handle.
+        with self.client.get("/assets/style.css") as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b".metric", response.data)
         self.assertEqual(self.client.get("/").status_code, 302)
         self.assertEqual(self.client.get("/api/hives").status_code, 401)
         self.assertEqual(self.client.get("/reports/csv").status_code, 302)
@@ -66,9 +72,17 @@ class AppSmokeTests(unittest.TestCase):
                 rows = list(csv.DictReader(io.StringIO(csv_file.get_data(as_text=True))))
                 self.assertEqual(len(rows), count)
                 self.assertTrue(all(row["Beekeeper"] == keeper for row in rows))
-                pdf_file = self.client.get("/reports/pdf")
-                self.assertEqual(pdf_file.mimetype, "application/pdf")
-                self.assertTrue(pdf_file.data.startswith(b"%PDF"))
+                # Read every PDF page to check ownership, not just the file signature.
+                with self.client.get("/reports/pdf") as pdf_file:
+                    self.assertEqual(pdf_file.mimetype, "application/pdf")
+                    text = "\n".join(page.extract_text() for page in
+                                     PdfReader(io.BytesIO(pdf_file.data)).pages)
+                self.assertIn(own, text)
+                self.assertNotIn(other, text)
+                self.assertIn(keeper, text)
+                for name in ("Beekeeper A", "Beekeeper B", "Beekeeper C"):
+                    if name != keeper:
+                        self.assertNotIn(name, text)
                 self.assertEqual(self.client.post("/simulate", data={"csrf_token": self.token()}).status_code, 403)
 
     def test_grower_simulation_and_exports(self):
@@ -77,10 +91,50 @@ class AppSmokeTests(unittest.TestCase):
         self.assertIn(b"Showing 1 of 200 hives", self.client.get("/?q=H001").data)
         self.assertEqual(self.client.post("/simulate", data={"csrf_token": self.token()}).status_code, 302)
         after = self.client.get("/api/hives").get_json()
-        self.assertEqual(after[0]["reading_count"], before[0]["reading_count"] + 1)
-        self.assertGreater(after[0]["taken_at"], before[0]["taken_at"])
+        # Verify the clock and reading count advance for every hive.
+        self.assertEqual(len(after), len(before))
+        for old, new in zip(before, after):
+            self.assertEqual(old["hive_id"], new["hive_id"])
+            self.assertEqual(new["reading_count"], old["reading_count"] + 1)
+            self.assertEqual(datetime.fromisoformat(new["taken_at"])
+                             - datetime.fromisoformat(old["taken_at"]), timedelta(minutes=15))
         self.assertEqual(self.client.get("/reports/csv").status_code, 200)
         self.assertTrue(self.client.get("/reports/pdf").data.startswith(b"%PDF"))
+
+    def test_dashboard_filters_and_history(self):
+        self.login("grower")
+        hives = self.client.get("/api/hives").get_json()
+        # Derive the expected alert count from the current simulated dataset.
+        alerts = sum(hive["frames"] < 8 for hive in hives)
+        page = self.client.get("/?status=ALERT").data
+        self.assertIn(f"Showing {alerts} of 200 hives".encode(), page)
+        self.assertIn(b"No matching hives", self.client.get("/?q=missing-hive").data)
+        self.assertIn(b"Showing 67 of 200 hives", self.client.get("/?q=Beekeeper+A").data)
+        # The detail page contains the history graph and recent sensor values.
+        detail = self.client.get("/hives/H001")
+        self.assertEqual(detail.status_code, 200)
+        self.assertIn(b"Strength history", detail.data)
+        self.assertIn(b"Latest 12 sensor readings", detail.data)
+        self.assertIn(b"<polyline", detail.data)
+        self.assertEqual(self.client.get("/hives/H999").status_code, 404)
+        self.assertEqual(self.client.get("/reports/json").status_code, 404)
+
+    def test_csrf_rejection_does_not_change_data(self):
+        self.login("grower")
+        before = self.client.get("/api/hives").get_json()
+        # A forged or missing token must not advance the clock or sign out.
+        self.assertEqual(self.client.post("/simulate", data={"csrf_token": "wrong"}).status_code, 400)
+        self.assertEqual(self.client.post("/logout").status_code, 400)
+        self.assertEqual(self.client.get("/api/hives").get_json(), before)
+
+    def test_unknown_account_and_session(self):
+        # Unknown accounts get the same error as a wrong password.
+        page = self.login("unknown")
+        self.assertIn(b"Invalid username or password", page.data)
+        self.assertEqual(self.client.get("/api/hives").status_code, 401)
+        with self.client.session_transaction() as session:
+            session["user_id"] = 9999
+        self.assertEqual(self.client.get("/api/hives").status_code, 401)
 
 
 if __name__ == "__main__":
