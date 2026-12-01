@@ -21,17 +21,31 @@
   {% endif %}
 </div>
 {# Search by hive or beekeeper, or isolate active alerts. #}
-<form class="toolbar" method="get">
+<form class="toolbar filters" method="get">
   <input name="q" value="{{ query }}" placeholder="Search hives or beekeepers" aria-label="Search hives">
   <select name="status" aria-label="Contract status">
     <option value="all" {% if selected == 'all' %}selected{% endif %}>All statuses</option>
     <option value="OK" {% if selected == 'OK' %}selected{% endif %}>Meeting contract</option>
     <option value="ALERT" {% if selected == 'ALERT' %}selected{% endif %}>Alerts</option>
   </select>
-  <button type="submit">Filter</button>
+  <select name="sort" aria-label="Sort hives">
+    {% for value, label in [('hive_asc', 'Hive ID: A to Z'), ('hive_desc', 'Hive ID: Z to A'),
+                            ('frames_asc', 'Frames: lowest first'), ('frames_desc', 'Frames: highest first'),
+                            ('newest', 'Reading: newest first'), ('oldest', 'Reading: oldest first')] %}
+    <option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label class="page-size" for="per-page">Rows per page
+    <select id="per-page" name="per_page">
+      {% for size in [25, 50, 100] %}
+      <option value="{{ size }}" {% if per_page == size %}selected{% endif %}>{{ size }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Apply filters</button>
   <a href="{{ url_for('ui.dashboard') }}">Clear</a>
 </form>
-<p class="muted">Showing {{ hives|length }} of {{ total }} hives.</p>
+<p class="muted result-count" role="status">Showing {{ first }}–{{ last }} of {{ matched }} matching hives.</p>
 <div class="card">
   <table>
     <thead><tr><th>Hive</th><th>Beekeeper</th><th>Last reading</th><th class="num">Est. frames</th><th>Status</th></tr></thead>
@@ -48,4 +62,23 @@
     </tbody>
   </table>
 </div>
+{% if matched and pages > 1 %}
+<nav class="pagination" aria-label="Hive table pages">
+  {% if page > 1 %}
+  <a class="button" href="{{ url_for('ui.dashboard', q=query, status=selected, sort=sort, per_page=per_page, page=page-1) }}">Previous</a>
+  {% else %}<span class="button disabled" aria-disabled="true">Previous</span>{% endif %}
+  <div class="page-numbers">
+    {% for number in range(1, pages + 1) %}
+      {% if number == page %}
+      <span class="button current" aria-current="page" aria-label="Page {{ number }}">{{ number }}</span>
+      {% else %}
+      <a class="button" aria-label="Page {{ number }}" href="{{ url_for('ui.dashboard', q=query, status=selected, sort=sort, per_page=per_page, page=number) }}">{{ number }}</a>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% if page < pages %}
+  <a class="button" href="{{ url_for('ui.dashboard', q=query, status=selected, sort=sort, per_page=per_page, page=page+1) }}">Next</a>
+  {% else %}<span class="button disabled" aria-disabled="true">Next</span>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}

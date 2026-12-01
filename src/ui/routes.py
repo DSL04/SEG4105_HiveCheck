@@ -95,8 +95,32 @@ def dashboard():
     visible = [hive for hive in hives
                if (query in hive["hive_id"].lower() or query in hive["beekeeper"].lower())
                and (selected not in ("OK", "ALERT") or hive["status"] == selected)]
-    return render_template("dashboard.html", hives=visible, total=len(hives),
-                           passing=passing, query=query, selected=selected)
+    # Sort the entire filtered set before selecting a page. Hive ID breaks ties.
+    sort_options = {
+        "hive_asc": ("hive_id", False), "hive_desc": ("hive_id", True),
+        "frames_asc": ("frames", False), "frames_desc": ("frames", True),
+        "newest": ("taken_at", True), "oldest": ("taken_at", False),
+    }
+    sort = request.args.get("sort", "hive_asc")
+    if sort not in sort_options:
+        sort = "hive_asc"
+    field, descending = sort_options[sort]
+    visible.sort(key=lambda hive: hive["hive_id"])
+    visible.sort(key=lambda hive: hive[field], reverse=descending)
+    # Paginate after authorization and filtering; exports retain the full dataset.
+    per_page = request.args.get("per_page", default=25, type=int)
+    if per_page not in (25, 50, 100):
+        per_page = 25
+    matched = len(visible)
+    pages = max(1, (matched + per_page - 1) // per_page)
+    page = min(max(request.args.get("page", default=1, type=int), 1), pages)
+    start = (page - 1) * per_page
+    return render_template("dashboard.html", hives=visible[start:start + per_page],
+                           total=len(hives), passing=passing, query=query,
+                           selected=selected, sort=sort, page=page, pages=pages,
+                           per_page=per_page, matched=matched,
+                           first=start + 1 if matched else 0,
+                           last=min(start + per_page, matched))
 
 
 @bp.route("/hives/<hive_id>")
