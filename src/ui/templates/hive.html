@@ -13,6 +13,17 @@
 </section>
 <section class="card">
   <h2>Strength history</h2>
+  <form class="toolbar" method="get">
+    <label for="history-range">History range</label>
+    <select id="history-range" name="range">
+      {% for value, label in [('all', 'All readings'), ('24h', 'Last 24 hours'), ('3d', 'Last 3 days')] %}
+      <option value="{{ value }}" {% if window == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Update history</button>
+    <a class="button" href="{{ url_for('ui.download_hive_history', hive_id=latest.hive_id, range=window) }}">Download history CSV</a>
+  </form>
+  <p class="muted">{{ reading_count }} readings in this range. Ranges end at the latest simulated reading.</p>
   <p class="muted">{{ first.taken_at.replace('T', ' ') }} to {{ latest.taken_at.replace('T', ' ') }} · Dashed line: 8-frame minimum</p>
   {# Render the series and contract threshold without an external chart library. #}
   <svg class="chart" viewBox="0 0 750 205" role="img" aria-label="Estimated frames over time">
@@ -22,12 +33,13 @@
     {% endfor %}
     <line x1="40" y1="116" x2="720" y2="116" stroke="#b42318" stroke-dasharray="5 5"/>
     <polyline points="{{ points }}" fill="none" stroke="#ffcb25" stroke-width="2" stroke-linejoin="round"/>
-    <text x="40" y="198" font-size="10">{{ first.taken_at[:10] }}</text>
-    <text x="720" y="198" text-anchor="end" font-size="10">{{ latest.taken_at[:10] }}</text>
+    <text x="40" y="198" font-size="10">{{ first.taken_at.replace('T', ' ') }}</text>
+    <text x="720" y="198" text-anchor="end" font-size="10">{{ latest.taken_at.replace('T', ' ') }}</text>
   </svg>
 </section>
 <section class="card">
   <h2>Latest 12 sensor readings</h2>
+  <p class="muted">Most recent readings within the selected range.</p>
   <table>
     <thead><tr><th>Time</th><th>Weight (kg)</th><th>Temperature (°C)</th><th>Sound (dB)</th><th>Est. frames</th></tr></thead>
     <tbody>

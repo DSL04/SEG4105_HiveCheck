@@ -1,6 +1,7 @@
 """Presentation layer: authentication, dashboard, API and downloads."""
 import hmac
 import secrets
+from datetime import datetime, timedelta
 from io import BytesIO
 
 from flask import (
@@ -18,7 +19,7 @@ from flask import (
 )
 
 from src.core.auth import verify_password
-from src.core.reports import csv_report, pdf_report
+from src.core.reports import csv_report, history_csv_report, pdf_report
 from src.core.strength import meets_contract, status
 
 bp = Blueprint("ui", __name__, template_folder="templates",
@@ -123,18 +124,43 @@ def dashboard():
                            last=min(start + per_page, matched))
 
 
-@bp.route("/hives/<hive_id>")
-def hive_detail(hive_id):
+def hive_history_window(hive_id):
+    """Apply ownership first and measure a window from the latest simulated reading."""
     history = repo().history(hive_id, owner_id())
     if not history:
         abort(404)  # Do not disclose whether another beekeeper owns the hive.
+    window = request.args.get("range", "all")
+    if window not in ("all", "24h", "3d"):
+        window = "all"
+    if window != "all":
+        hours = 24 if window == "24h" else 72
+        cutoff = datetime.fromisoformat(history[-1]["taken_at"]) - timedelta(hours=hours)
+        history = [row for row in history if datetime.fromisoformat(row["taken_at"]) >= cutoff]
+    return history, window
+
+
+@bp.route("/hives/<hive_id>")
+def hive_detail(hive_id):
+    history, window = hive_history_window(hive_id)
     latest = history[-1]
-    # Plot all available strength readings on a fixed 0-20 frame scale.
-    points = " ".join(f"{40 + i * 680 / max(len(history) - 1, 1):.1f},"
-                      f"{180 - row['frames'] * 8:.1f}" for i, row in enumerate(history))
+    # Plot the selected strength readings on a fixed 0-20 frame scale.
+    first_time = datetime.fromisoformat(history[0]["taken_at"])
+    duration = max((datetime.fromisoformat(latest["taken_at"]) - first_time).total_seconds(), 1)
+    points = " ".join(
+        f"{40 + (datetime.fromisoformat(row['taken_at']) - first_time).total_seconds() * 680 / duration:.1f},"
+        f"{180 - row['frames'] * 8:.1f}" for row in history)
     return render_template("hive.html", latest=latest, first=history[0],
                            points=points, history=list(reversed(history[-12:])),
-                           status=status(latest["frames"]))
+                           status=status(latest["frames"]), window=window,
+                           reading_count=len(history))
+
+
+@bp.get("/hives/<hive_id>/history.csv")
+def download_hive_history(hive_id):
+    history, window = hive_history_window(hive_id)
+    data = history_csv_report(history).encode("utf-8")
+    return send_file(BytesIO(data), mimetype="text/csv", as_attachment=True,
+                     download_name=f"hivecheck-{hive_id}-history-{window}.csv")
 
 
 @bp.post("/simulate")

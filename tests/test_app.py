@@ -223,6 +223,55 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(self.dashboard_ids(self.client.get("/?sort=frames_asc")),
                          [h["hive_id"] for h in expected[:25]])
 
+    def test_hive_history_ranges_and_csv(self):
+        self.assertEqual(self.client.get("/hives/H001/history.csv").status_code, 302)
+        self.login("grower")
+        full = self.app.config["REPO"].history("H001")
+        latest_time = datetime.fromisoformat(full[-1]["taken_at"])
+        for window, hours in (("all", None), ("24h", 24), ("3d", 72), ("invalid", None)):
+            with self.subTest(window=window):
+                expected = [row for row in full if hours is None or
+                            datetime.fromisoformat(row["taken_at"]) >=
+                            latest_time - timedelta(hours=hours)]
+                detail = self.client.get(f"/hives/H001?range={window}")
+                text = detail.get_data(as_text=True)
+                self.assertIn(f"{len(expected)} readings in this range", text)
+                points = re.search(r'<polyline points="([^"]+)"', text).group(1).split()
+                self.assertEqual(len(points), len(expected))
+                self.assertTrue(points[0].startswith("40.0,"))
+                self.assertTrue(points[-1].startswith("720.0,"))
+                normalized = window if window != "invalid" else "all"
+                self.assertIn(f'/history.csv?range={normalized}', text)
+                with self.client.get(f"/hives/H001/history.csv?range={window}") as response:
+                    self.assertEqual(response.mimetype, "text/csv")
+                    self.assertIn(f"hivecheck-H001-history-{normalized}.csv",
+                                  response.headers["Content-Disposition"])
+                    rows = list(csv.DictReader(io.StringIO(response.get_data(as_text=True))))
+                self.assertEqual(len(rows), len(expected))
+                for row, reading in zip(rows, expected):
+                    self.assertEqual(row["Hive"], "H001")
+                    self.assertEqual(row["Beekeeper"], "Beekeeper A")
+                    self.assertEqual(row["Time"], reading["taken_at"])
+                    self.assertEqual(float(row["Weight (kg)"]), reading["weight_kg"])
+                    self.assertEqual(float(row["Temperature (C)"]), reading["temp_c"])
+                    self.assertEqual(float(row["Sound (dB)"]), reading["sound_db"])
+                    self.assertEqual(float(row["Estimated frames"]), reading["frames"])
+                    self.assertEqual(row["Status"], "OK" if reading["frames"] >= 8 else "ALERT")
+        # Short histories still render when the selected window exceeds the data.
+        with patch.object(self.app.config["REPO"], "history", return_value=[full[-1]]):
+            text = self.client.get("/hives/H001?range=24h").get_data(as_text=True)
+            self.assertIn("1 readings in this range", text)
+            self.assertIn('<polyline points="40.0,', text)
+        for username, own, other in (("beekeeper_a", "H001", "H002"),
+                                      ("beekeeper_b", "H002", "H003"),
+                                      ("beekeeper_c", "H003", "H001")):
+            self.client = self.app.test_client()
+            self.login(username)
+            for suffix in ("?range=24h", "/history.csv?range=3d"):
+                self.assertEqual(self.client.get(f"/hives/{own}{suffix}").status_code, 200)
+                self.assertEqual(self.client.get(f"/hives/{other}{suffix}").status_code, 404)
+                self.assertEqual(self.client.get(f"/hives/H999{suffix}").status_code, 404)
+
     def test_brand_assets(self):
         for filename in ("logo-full.png", "logo-small.png"):
             with self.client.get(f"/assets/{filename}") as response:

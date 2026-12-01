@@ -30,6 +30,18 @@ def csv_report(hives):
     return output.getvalue()
 
 
+def history_csv_report(readings):
+    """Export authorized sensor observations in chronological order."""
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(("Hive", "Beekeeper", "Time", "Weight (kg)", "Temperature (C)",
+                     "Sound (dB)", "Estimated frames", "Status"))
+    writer.writerows((row["hive_id"], row["beekeeper"], row["taken_at"],
+                      row["weight_kg"], row["temp_c"], row["sound_db"], row["frames"],
+                      status(row["frames"])) for row in readings)
+    return output.getvalue()
+
+
 def pdf_report(hives):
     output = BytesIO()  # Keep the generated PDF in memory.
     doc = SimpleDocTemplate(output, pagesize=landscape(letter),
