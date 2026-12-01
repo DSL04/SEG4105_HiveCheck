@@ -41,10 +41,13 @@ flowchart LR
    their own hives.
 4. The dashboard shows the latest estimate and contract status of each visible
    hive. An estimate below eight frames is flagged as ALERT, otherwise OK. The
-   detail view shows the strength series and the most recent 12 readings.
+   dashboard supports sorting before pagination. The detail view shows the
+   strength series and the most recent 12 readings in a selected window (all,
+   last 24 hours or last three days), ending at the hive's latest simulated reading.
 5. CSV and PDF downloads use the same authorized summaries. Reports include
    latest and average strength, reading counts and counts below eight frames for
-   the available simulated period.
+   the available simulated period. A separate per-hive history CSV exports all
+   sensor readings in the selected window under the same ownership rules.
 6. The grower can advance the simulated clock by one 15-minute interval. The
    repository inserts one reading per hive. Existing data persists on restart.
 

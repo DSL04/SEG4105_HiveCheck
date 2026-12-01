@@ -44,9 +44,9 @@ Docker runtime image.
 | ETL validation | `test_data.py` | Normalize valid inputs; reject invalid timestamps, ranges and nonfinite values |
 | Data integrity | `test_data.py` | Foreign keys and uniqueness enforced; invalid batch rolls back |
 | Persistence | `test_data.py` | Accounts and readings retained on reopening; reseeding does not duplicate data |
-| Dashboard and history | `test_app.py` | Filters, history chart and recent readings render; inaccessible hives return 404 |
+| Dashboard and history | `test_app.py` | Filters, sorting before pagination, branding, history ranges, chart and recent readings render; inaccessible hives return 404 |
 | Simulation | `test_app.py`, `test_data.py` | Grower advances each hive by exactly 15 minutes; beekeeper request rejected |
-| Compliance reports | `test_core.py`, `test_app.py` | Correct CSV values; PDF content and ownership verified |
+| Compliance reports | `test_core.py`, `test_app.py` | Correct compliance and per-hive history CSV values; range cutoffs, PDF content and ownership verified |
 | Health and styles | `test_app.py` | Public health and CSS routes return 200; streamed responses are closed |
 
 ## 3. Static Analysis Notes
