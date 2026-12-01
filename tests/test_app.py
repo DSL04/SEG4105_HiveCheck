@@ -119,6 +119,17 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(self.client.get("/hives/H999").status_code, 404)
         self.assertEqual(self.client.get("/reports/json").status_code, 404)
 
+    def test_brand_assets(self):
+        for filename in ("logo-full.png", "logo-small.png"):
+            with self.client.get(f"/assets/{filename}") as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.mimetype, "image/png")
+                self.assertTrue(response.data.startswith(b"\x89PNG"))
+        for page in (self.client.get("/login"), self.login("grower"),
+                     self.client.get("/hives/H001")):
+            self.assertIn(b'/assets/logo-full.png', page.data)
+            self.assertIn(b'alt="HiveCheck"', page.data)
+
     def test_csrf_rejection_does_not_change_data(self):
         self.login("grower")
         before = self.client.get("/api/hives").get_json()

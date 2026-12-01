@@ -38,7 +38,7 @@ def pdf_report(hives):
     table = Table([HEADERS, *report_rows(hives)], repeatRows=1,
                   colWidths=[42, 85, 116, 116, 67, 63, 54, 50, 67])
     table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F5B800")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#ffcb25")),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 8),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F7F7F8")]),

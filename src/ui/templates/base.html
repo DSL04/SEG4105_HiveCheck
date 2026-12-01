@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}HiveCheck{% endblock %}</title>
+  <meta name="theme-color" content="#ffcb25">
   <link rel="stylesheet" href="{{ url_for('ui.static', filename='style.css') }}">
 </head>
 <body>
   {# Shared navigation and authenticated account details. #}
   <header class="topbar">
     <div class="inner">
-      <a class="logo" href="{{ url_for('ui.dashboard') }}"><span>Hive</span>Check</a>
+      <a class="logo" href="{{ url_for('ui.dashboard') }}"><img src="{{ url_for('ui.static', filename='logo-full.png') }}" alt="HiveCheck" width="335" height="129"></a>
       {% if g.user %}
       <div class="account">
         <span>{{ g.user.name }}</span>
