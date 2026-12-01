@@ -26,8 +26,9 @@ Orchards and its three beekeepers using simulated hive observations.
 | GET `/assets/style.css` | Public | Dashboard stylesheet |
 | GET, POST `/login` | Public | Login form; authenticate with valid CSRF token |
 | POST `/logout` | Authenticated | Clear session with valid CSRF token |
-| GET `/` | Authenticated | Scoped dashboard, optional `q` and `status` filters |
-| GET `/hives/<hive_id>` | Authenticated, authorized hive | Historical detail; 404 for missing or inaccessible hive |
+| GET `/` | Authenticated | Scoped dashboard, optional `q` and `status` filters, `page` and `per_page` pagination, and `sort` ordering |
+| GET `/hives/<hive_id>` | Authenticated, authorized hive | Historical detail with optional `range=all\|24h\|3d`; 404 for missing or inaccessible hive |
+| GET `/hives/<hive_id>/history.csv` | Authenticated, authorized hive | Sensor history CSV for the selected `range`; 404 for missing or inaccessible hive |
 | GET `/api/hives` | Authenticated | JSON array of authorized hive summaries; 401 without a session |
 | GET `/reports/csv`, `/reports/pdf` | Authenticated | Download report of authorized hive summaries |
 | POST `/simulate` | Grower only | Advance simulation by 15 minutes; valid CSRF token required |
@@ -40,3 +41,9 @@ resulting rows. There is no external sensor ingestion endpoint in the prototype.
 Configuration: `HIVECHECK_DB` (default `hivecheck.db`), `HIVECHECK_SECRET`
 (optional session signing key), `HOST` (default `127.0.0.1`) and `PORT` (default
 `5000`).
+
+Dashboard `sort` values: `hive_asc` (default), `hive_desc`, `frames_asc`,
+`frames_desc`, `newest`, `oldest`. Ties use ascending hive ID. Unknown sorts
+fall back to the default. History `range` defaults to `all`, including unknown
+values; `24h` and `3d` use inclusive cutoffs relative to the hive's latest
+simulated timestamp. Compliance reports retain their account-wide scope.

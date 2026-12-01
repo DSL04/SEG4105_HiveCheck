@@ -1,6 +1,7 @@
 """Presentation layer: authentication, dashboard, API and downloads."""
 import hmac
 import secrets
+from datetime import datetime, timedelta
 from io import BytesIO
 
 from flask import (
@@ -18,7 +19,7 @@ from flask import (
 )
 
 from src.core.auth import verify_password
-from src.core.reports import csv_report, pdf_report
+from src.core.reports import csv_report, history_csv_report, pdf_report
 from src.core.strength import meets_contract, status
 
 bp = Blueprint("ui", __name__, template_folder="templates",
@@ -95,22 +96,71 @@ def dashboard():
     visible = [hive for hive in hives
                if (query in hive["hive_id"].lower() or query in hive["beekeeper"].lower())
                and (selected not in ("OK", "ALERT") or hive["status"] == selected)]
-    return render_template("dashboard.html", hives=visible, total=len(hives),
-                           passing=passing, query=query, selected=selected)
+    # Sort the entire filtered set before selecting a page. Hive ID breaks ties.
+    sort_options = {
+        "hive_asc": ("hive_id", False), "hive_desc": ("hive_id", True),
+        "frames_asc": ("frames", False), "frames_desc": ("frames", True),
+        "newest": ("taken_at", True), "oldest": ("taken_at", False),
+    }
+    sort = request.args.get("sort", "hive_asc")
+    if sort not in sort_options:
+        sort = "hive_asc"
+    field, descending = sort_options[sort]
+    visible.sort(key=lambda hive: hive["hive_id"])
+    visible.sort(key=lambda hive: hive[field], reverse=descending)
+    # Paginate after authorization and filtering; exports retain the full dataset.
+    per_page = request.args.get("per_page", default=25, type=int)
+    if per_page not in (25, 50, 100):
+        per_page = 25
+    matched = len(visible)
+    pages = max(1, (matched + per_page - 1) // per_page)
+    page = min(max(request.args.get("page", default=1, type=int), 1), pages)
+    start = (page - 1) * per_page
+    return render_template("dashboard.html", hives=visible[start:start + per_page],
+                           total=len(hives), passing=passing, query=query,
+                           selected=selected, sort=sort, page=page, pages=pages,
+                           per_page=per_page, matched=matched,
+                           first=start + 1 if matched else 0,
+                           last=min(start + per_page, matched))
+
+
+def hive_history_window(hive_id):
+    """Apply ownership first and measure a window from the latest simulated reading."""
+    history = repo().history(hive_id, owner_id())
+    if not history:
+        abort(404)  # Do not disclose whether another beekeeper owns the hive.
+    window = request.args.get("range", "all")
+    if window not in ("all", "24h", "3d"):
+        window = "all"
+    if window != "all":
+        hours = 24 if window == "24h" else 72
+        cutoff = datetime.fromisoformat(history[-1]["taken_at"]) - timedelta(hours=hours)
+        history = [row for row in history if datetime.fromisoformat(row["taken_at"]) >= cutoff]
+    return history, window
 
 
 @bp.route("/hives/<hive_id>")
 def hive_detail(hive_id):
-    history = repo().history(hive_id, owner_id())
-    if not history:
-        abort(404)  # Do not disclose whether another beekeeper owns the hive.
+    history, window = hive_history_window(hive_id)
     latest = history[-1]
-    # Plot all available strength readings on a fixed 0-20 frame scale.
-    points = " ".join(f"{40 + i * 680 / max(len(history) - 1, 1):.1f},"
-                      f"{180 - row['frames'] * 8:.1f}" for i, row in enumerate(history))
+    # Plot the selected strength readings on a fixed 0-20 frame scale.
+    first_time = datetime.fromisoformat(history[0]["taken_at"])
+    duration = max((datetime.fromisoformat(latest["taken_at"]) - first_time).total_seconds(), 1)
+    points = " ".join(
+        f"{40 + (datetime.fromisoformat(row['taken_at']) - first_time).total_seconds() * 680 / duration:.1f},"
+        f"{180 - row['frames'] * 8:.1f}" for row in history)
     return render_template("hive.html", latest=latest, first=history[0],
                            points=points, history=list(reversed(history[-12:])),
-                           status=status(latest["frames"]))
+                           status=status(latest["frames"]), window=window,
+                           reading_count=len(history))
+
+
+@bp.get("/hives/<hive_id>/history.csv")
+def download_hive_history(hive_id):
+    history, window = hive_history_window(hive_id)
+    data = history_csv_report(history).encode("utf-8")
+    return send_file(BytesIO(data), mimetype="text/csv", as_attachment=True,
+                     download_name=f"hivecheck-{hive_id}-history-{window}.csv")
 
 
 @bp.post("/simulate")

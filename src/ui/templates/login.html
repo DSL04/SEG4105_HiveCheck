@@ -2,7 +2,8 @@
 {% block title %}Sign in | HiveCheck{% endblock %}
 {% block content %}
 <section class="card login">
-  <h1>Sign in</h1>
+  <img class="login-mark" src="{{ url_for('ui.static', filename='logo-small.png') }}" alt="" width="335" height="127">
+  <h1>Welcome back</h1>
   <p class="summary">Rideau Valley Orchards · Demo accounts</p>
   {# Display authentication errors without revealing which account exists. #}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

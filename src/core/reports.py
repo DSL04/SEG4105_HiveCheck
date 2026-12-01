@@ -30,6 +30,18 @@ def csv_report(hives):
     return output.getvalue()
 
 
+def history_csv_report(readings):
+    """Export authorized sensor observations in chronological order."""
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(("Hive", "Beekeeper", "Time", "Weight (kg)", "Temperature (C)",
+                     "Sound (dB)", "Estimated frames", "Status"))
+    writer.writerows((row["hive_id"], row["beekeeper"], row["taken_at"],
+                      row["weight_kg"], row["temp_c"], row["sound_db"], row["frames"],
+                      status(row["frames"])) for row in readings)
+    return output.getvalue()
+
+
 def pdf_report(hives):
     output = BytesIO()  # Keep the generated PDF in memory.
     doc = SimpleDocTemplate(output, pagesize=landscape(letter),
@@ -38,7 +50,7 @@ def pdf_report(hives):
     table = Table([HEADERS, *report_rows(hives)], repeatRows=1,
                   colWidths=[42, 85, 116, 116, 67, 63, 54, 50, 67])
     table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F5B800")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#ffcb25")),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 8),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F7F7F8")]),
